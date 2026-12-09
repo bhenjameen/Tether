@@ -38,7 +38,7 @@ function LoginContent() {
 
     useEffect(() => {
         if (queryError === 'Configuration') {
-            setError('Server configuration check required. Please verify database connection or run /api/diagnostic.');
+            setError('Unable to sign in right now due to a server configuration issue. Please try again later.');
         } else if (queryError === 'CredentialsSignin') {
             setError('Invalid email or password. Please try again.');
         }

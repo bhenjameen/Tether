@@ -1,8 +1,38 @@
 import { NextResponse } from 'next/server';
+import crypto from 'crypto';
 import prisma from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
 
-export async function GET() {
+function isAuthorizedDiagnosticRequest(request: Request): { allowed: boolean; status: number; message: string } {
+    const expectedSecret = process.env.DIAGNOSTIC_SECRET;
+    if (!expectedSecret) {
+        return { allowed: false, status: 404, message: 'Not found' };
+    }
+
+    const authHeader = request.headers.get('authorization');
+    const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
+    const headerSecret = request.headers.get('x-diagnostic-secret')?.trim() || bearerToken;
+
+    if (!headerSecret) {
+        return { allowed: false, status: 401, message: 'Unauthorized' };
+    }
+
+    const expectedDigest = crypto.createHash('sha256').update(expectedSecret).digest();
+    const providedDigest = crypto.createHash('sha256').update(headerSecret).digest();
+
+    if (!crypto.timingSafeEqual(expectedDigest, providedDigest)) {
+        return { allowed: false, status: 401, message: 'Unauthorized' };
+    }
+
+    return { allowed: true, status: 200, message: 'OK' };
+}
+
+export async function GET(request: Request) {
+    const authCheck = isAuthorizedDiagnosticRequest(request);
+    if (!authCheck.allowed) {
+        return NextResponse.json({ error: authCheck.message }, { status: authCheck.status });
+    }
+
     const envStatus = {
         hasAuthSecret: !!process.env.AUTH_SECRET,
         hasNextAuthSecret: !!process.env.NEXTAUTH_SECRET,
@@ -24,24 +54,14 @@ export async function GET() {
     let dbConnected = false;
     let dbError: string | null = null;
     let userCount = 0;
-    let usersList: Array<{ id: string; email: string; fullName: string | null; createdAt: Date }> = [];
 
     try {
         // Test basic DB connectivity
         await prisma.$queryRaw`SELECT 1`;
         dbConnected = true;
 
-        // Count and list users
+        // Count users without exposing PII
         userCount = await prisma.user.count();
-        usersList = await prisma.user.findMany({
-            select: {
-                id: true,
-                email: true,
-                fullName: true,
-                createdAt: true,
-            },
-            take: 20,
-        });
     } catch (err: any) {
         dbConnected = false;
         dbError = err.message || 'Unknown database error';
@@ -54,18 +74,22 @@ export async function GET() {
             connected: dbConnected,
             error: dbError,
             userCount,
-            users: usersList,
         },
         environment: envStatus,
         recommendation: !dbConnected
             ? 'Database connection failed. Ensure POSTGRES_PRISMA_URL or DATABASE_URL is set in Vercel project settings.'
             : userCount === 0
-            ? 'Database is connected, but has 0 users! Use POST to /api/diagnostic to seed a test account or register at /register.'
-            : 'Database is connected and accounts exist. Check the users list above for your registered email.',
+            ? 'Database is connected, but has 0 users. Register at /register or POST to /api/diagnostic with DIAGNOSTIC_SECRET to seed a test user.'
+            : 'Database is connected and accounts exist.',
     });
 }
 
 export async function POST(request: Request) {
+    const authCheck = isAuthorizedDiagnosticRequest(request);
+    if (!authCheck.allowed) {
+        return NextResponse.json({ error: authCheck.message }, { status: authCheck.status });
+    }
+
     try {
         let body: any = {};
         try {
@@ -78,16 +102,22 @@ export async function POST(request: Request) {
         const password = body.password || 'password123';
         const fullName = (body.fullName || 'Tether Tester').trim();
 
+        const existingUser = await prisma.user.findUnique({
+            where: { email },
+            select: { id: true },
+        });
+
+        if (existingUser) {
+            return NextResponse.json(
+                { error: 'User already exists. Overwriting existing user passwords via /api/diagnostic is disabled.' },
+                { status: 409 }
+            );
+        }
+
         const hashedPassword = await bcrypt.hash(password, 12);
 
-        // Upsert user so this works for both initial seed and password resets
-        const user = await prisma.user.upsert({
-            where: { email },
-            update: {
-                password: hashedPassword,
-                fullName,
-            },
-            create: {
+        const user = await prisma.user.create({
+            data: {
                 email,
                 password: hashedPassword,
                 fullName,
@@ -104,19 +134,18 @@ export async function POST(request: Request) {
             },
         });
 
-        return NextResponse.json({
-            message: 'User account seeded / reset successfully!',
-            credentialsToLogin: {
-                email: user.email,
-                password: password,
+        return NextResponse.json(
+            {
+                message: 'Test user account seeded successfully.',
+                user,
             },
-            user,
-        });
+            { status: 201 }
+        );
     } catch (err: any) {
         console.error('[Diagnostic Seed Error]', err);
         return NextResponse.json(
             {
-                error: 'Failed to seed or reset test user',
+                error: 'Failed to seed test user',
                 details: err.message || 'Unknown error',
             },
             { status: 500 }
