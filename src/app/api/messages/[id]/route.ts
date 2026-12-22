@@ -14,6 +14,20 @@ export async function GET(
   }
 
   try {
+    const conversation = await prisma.conversation.findFirst({
+      where: {
+        id,
+        participants: {
+          some: { id: session.user.id }
+        }
+      },
+      select: { id: true }
+    });
+
+    if (!conversation) {
+      return NextResponse.json({ error: "Conversation not found or access denied" }, { status: 403 });
+    }
+
     const messages = await prisma.message.findMany({
       where: {
         conversationId: id

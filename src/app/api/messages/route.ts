@@ -18,7 +18,13 @@ export async function GET() {
         }
       },
       include: {
-        participants: true,
+        participants: {
+          select: {
+            id: true,
+            fullName: true,
+            image: true,
+          }
+        },
         messages: {
           orderBy: { createdAt: "desc" },
           take: 1
@@ -41,17 +47,48 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const currentUserId = session.user.id;
+  const currentUserName = session.user.name || "Someone";
+
   try {
-    const { conversationId, text, receiverId, image } = await request.json();
+    const { conversationId, text, image } = await request.json();
+
+    if (!conversationId || (!text?.trim() && !image)) {
+      return NextResponse.json({ error: "Invalid message payload" }, { status: 400 });
+    }
+
+    // Verify caller is a participant in this conversation
+    const conversation = await prisma.conversation.findFirst({
+      where: {
+        id: conversationId,
+        participants: {
+          some: { id: currentUserId }
+        }
+      },
+      include: {
+        participants: {
+          select: { id: true }
+        }
+      }
+    });
+
+    if (!conversation) {
+      return NextResponse.json({ error: "Conversation not found or access denied" }, { status: 403 });
+    }
+
+    const recipient = conversation.participants.find((p) => p.id !== currentUserId);
+    if (!recipient) {
+      return NextResponse.json({ error: "Recipient not found in conversation" }, { status: 400 });
+    }
 
     // Create message in DB
     const message = await prisma.message.create({
       data: {
         conversationId,
-        senderId: session.user.id,
-        receiverId,
-        text,
-        image
+        senderId: currentUserId,
+        receiverId: recipient.id,
+        text: text?.trim() || null,
+        image: image || null
       }
     });
 
@@ -70,11 +107,11 @@ export async function POST(request: Request) {
 
     // Trigger Realtime notification for recipient
     await pusherServer.trigger(
-      `user-${receiverId}`,
+      `user-${recipient.id}`,
       "notification",
       {
         type: "message",
-        message: `${session.user.name || "Someone"} sent you a message`
+        message: `${currentUserName} sent you a message`
       }
     );
 

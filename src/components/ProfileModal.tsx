@@ -135,7 +135,7 @@ export default function ProfileModal({ profile, isOpen, onClose }: ProfileModalP
                                 Chat
                             </button>
                             <button
-                                onClick={() => handleProtectedAction(() => router.push(`/profile/${profile.name.toLowerCase().replace(/ /g, '-')}`))}
+                                onClick={() => handleProtectedAction(() => router.push(`/profile/${profile.id}`))}
                                 className="py-3 bg-white/5 border border-white/10 hover:bg-white/10 rounded-xl font-bold text-white transition-all active:scale-95 flex items-center justify-center gap-2 text-sm"
                             >
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 text-amber-500">

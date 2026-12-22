@@ -6,7 +6,7 @@ import Navbar from '@/components/Navbar';
 import Stories from '@/components/Stories';
 import ProfileCard from '@/components/ProfileCard';
 import RegistrationAlert from '@/components/RegistrationAlert';
-import { signIn } from 'next-auth/react';
+import { signIn, getProviders } from 'next-auth/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 
 const BACKGROUND_PROFILES = [
@@ -35,12 +35,23 @@ function LoginContent() {
     const [isLoggingIn, setIsLoggingIn] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [shouldShake, setShouldShake] = useState(false);
+    const [availableProviders, setAvailableProviders] = useState<Record<string, any> | null>(null);
+
+    useEffect(() => {
+        getProviders()
+            .then((providers) => setAvailableProviders(providers || {}))
+            .catch(() => setAvailableProviders({}));
+    }, []);
 
     useEffect(() => {
         if (queryError === 'Configuration') {
             setError('Unable to sign in right now due to a server configuration issue. Please try again later.');
         } else if (queryError === 'CredentialsSignin') {
             setError('Invalid email or password. Please try again.');
+        } else if (queryError === 'OAuthAccountNotLinked') {
+            setError('An account already exists with this email. Sign in with your original method.');
+        } else if (queryError === 'OAuthSignin' || queryError === 'OAuthCallbackError') {
+            setError('Social sign-in failed. Please try again.');
         }
     }, [queryError]);
 
@@ -75,8 +86,15 @@ function LoginContent() {
         }
     };
 
-    const handleGoogleLogin = () => {
-        signIn('google', { callbackUrl: '/discover' });
+    const handleSocialLogin = (provider: 'google' | 'facebook') => {
+        if (availableProviders && !availableProviders[provider]) {
+            const label = provider === 'google' ? 'Google' : 'Facebook';
+            setError(`${label} sign-in is not configured yet.`);
+            setShouldShake(true);
+            setTimeout(() => setShouldShake(false), 500);
+            return;
+        }
+        signIn(provider, { callbackUrl: '/discover' });
     };
 
     // Don't render the page wrapper until layout handles focus
@@ -195,7 +213,11 @@ function LoginContent() {
                                     <div className="mt-8 lg:mt-4 text-center">
                                         <p className="text-slate-500 text-[11px] lg:text-[10px] mb-6 lg:mb-4 uppercase tracking-widest">Or continue with</p>
                                         <div className="grid grid-cols-2 gap-4 lg:gap-3">
-                                            <button className="flex items-center justify-center gap-3 bg-white/5 border border-slate-700 hover:bg-white/10 py-3.5 lg:py-2 rounded-xl transition-colors text-sm lg:text-xs text-slate-300">
+                                            <button
+                                                type="button"
+                                                onClick={() => handleSocialLogin('google')}
+                                                className="flex items-center justify-center gap-3 bg-white/5 border border-slate-700 hover:bg-white/10 py-3.5 lg:py-2 rounded-xl transition-colors text-sm lg:text-xs text-slate-300"
+                                            >
                                                 <svg className="w-5 h-5 lg:w-4 lg:h-4" viewBox="0 0 24 24">
                                                     <path fill="currentColor" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
                                                     <path fill="currentColor" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
@@ -206,7 +228,7 @@ function LoginContent() {
                                             </button>
                                             <button 
                                                 type="button"
-                                                onClick={handleGoogleLogin}
+                                                onClick={() => handleSocialLogin('facebook')}
                                                 className="flex items-center justify-center gap-3 bg-white/5 border border-slate-700 hover:bg-white/10 py-3.5 lg:py-2 rounded-xl transition-colors text-sm lg:text-xs text-slate-300"
                                             >
                                                 <svg className="w-5 h-5 lg:w-4 lg:h-4" viewBox="0 0 24 24">

@@ -1,13 +1,72 @@
 import NextAuth from "next-auth";
-import Google from "next-auth/providers/google";
 import Credentials from "next-auth/providers/credentials";
 import { PrismaAdapter } from "@auth/prisma-adapter";
+import type { Adapter } from "next-auth/adapters";
 import prisma from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import authConfig from "./auth.config";
 
+const baseAdapter = PrismaAdapter(prisma);
+
+function mapUserForAdapter(user: any) {
+  if (!user) return null;
+  return {
+    ...user,
+    name: user.name ?? user.fullName ?? null,
+  };
+}
+
+// Prisma User model uses `fullName` instead of `name`; map OAuth adapter calls and create an initial profile
+const tetherAdapter: Adapter = {
+  ...baseAdapter,
+  createUser: async ({ id: _id, name, ...data }) => {
+    const user = await prisma.user.create({
+      data: {
+        ...data,
+        email: data.email.trim().toLowerCase(),
+        fullName: name ?? null,
+        profile: {
+          create: {
+            bio: "New member of the Tether family",
+            ...(data.image ? { images: [data.image] } : {}),
+          },
+        },
+      },
+    });
+    return mapUserForAdapter(user);
+  },
+  getUser: async (id) => {
+    const user = await prisma.user.findUnique({ where: { id } });
+    return mapUserForAdapter(user);
+  },
+  getUserByEmail: async (email) => {
+    const user = await prisma.user.findUnique({
+      where: { email: email.trim().toLowerCase() },
+    });
+    return mapUserForAdapter(user);
+  },
+  getUserByAccount: async (provider_providerAccountId) => {
+    const account = await prisma.account.findUnique({
+      where: { provider_providerAccountId },
+      include: { user: true },
+    });
+    return mapUserForAdapter(account?.user ?? null);
+  },
+  updateUser: async ({ id, name, ...data }) => {
+    const user = await prisma.user.update({
+      where: { id },
+      data: {
+        ...data,
+        ...(name !== undefined ? { fullName: name } : {}),
+      },
+    });
+    return mapUserForAdapter(user);
+  },
+};
+
 export const { handlers, signIn, signOut, auth } = NextAuth({
-  adapter: PrismaAdapter(prisma),
+  ...authConfig,
+  adapter: tetherAdapter,
   session: { strategy: "jwt" },
   pages: {
     signIn: "/login",
@@ -23,20 +82,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     async jwt({ token, user }) {
       if (user) {
         token.sub = user.id;
+        token.name = user.name ?? (user as any).fullName ?? token.name;
       }
       return token;
     },
   },
-  ...authConfig,
   providers: [
-    ...(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
-      ? [
-          Google({
-            clientId: process.env.GOOGLE_CLIENT_ID,
-            clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-          }),
-        ]
-      : []),
+    ...authConfig.providers,
     Credentials({
       name: "Credentials",
       credentials: {

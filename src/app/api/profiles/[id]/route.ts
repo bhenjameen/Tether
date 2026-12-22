@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import prisma from "@/lib/prisma";
+import { SAMPLE_PROFILES } from "@/lib/sample-profiles";
 
 export async function GET(
     request: Request,
@@ -16,10 +17,27 @@ export async function GET(
   try {
     const user = await prisma.user.findUnique({
       where: { id },
-      include: { profile: true }
+      select: {
+        id: true,
+        fullName: true,
+        image: true,
+        profile: {
+          select: {
+            bio: true,
+            gender: true,
+            location: true,
+            birthday: true,
+            images: true,
+          }
+        }
+      }
     });
 
     if (!user) {
+      const sample = SAMPLE_PROFILES.find((p) => p.id === id);
+      if (sample) {
+        return NextResponse.json(sample);
+      }
       return NextResponse.json({ error: "Profile not found" }, { status: 404 });
     }
 
@@ -37,7 +55,7 @@ export async function GET(
       age: calculateAge(user.profile?.birthday || null),
       location: user.profile?.location || "Nigeria",
       gender: user.profile?.gender || "not specified",
-      image: user.profile?.images?.[0] || "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=500",
+      image: user.profile?.images?.[0] || user.image || "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=500",
       bio: user.profile?.bio || "No bio yet.",
       isVerified: false
     };

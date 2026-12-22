@@ -108,19 +108,24 @@ export default function ChatInterface() {
                     {conversations.length > 0 ? (
                         conversations.map((chat) => {
                             const participant = chat.participants.find(p => p.id !== session?.user?.id);
+                            const participantName = participant?.fullName || participant?.name || 'Tether User';
                             return (
                                 <div
                                     key={chat.id}
                                     onClick={() => setSelectedChatId(chat.id)}
                                     className={`px-6 py-4 flex gap-3 hover:bg-white/5 cursor-pointer transition-colors border-b border-white/5 relative ${selectedChatId === chat.id ? 'bg-white/10' : ''}`}
                                 >
-                                    <div className="relative w-12 h-12 rounded-full overflow-hidden flex-shrink-0 border border-white/10">
-                                        <Image src={participant?.image || 'https://via.placeholder.com/100'} alt={participant?.name || 'User'} fill className="object-cover" />
+                                    <div className="relative w-12 h-12 rounded-full overflow-hidden flex-shrink-0 border border-white/10 bg-gradient-to-br from-rose-500 to-amber-500 flex items-center justify-center text-white font-bold">
+                                        {participant?.image ? (
+                                            <Image src={participant.image} alt={participantName} fill className="object-cover" />
+                                        ) : (
+                                            <span>{participantName.slice(0, 1).toUpperCase()}</span>
+                                        )}
                                     </div>
                                     <div className="flex-1 min-w-0">
                                         <div className="flex justify-between items-baseline mb-1">
                                             <h3 className="font-semibold truncate text-white">
-                                                {participant?.name || 'Unknown'}
+                                                {participantName}
                                             </h3>
                                         </div>
                                         <p className="text-sm truncate text-slate-500">
@@ -146,10 +151,14 @@ export default function ChatInterface() {
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
                             </svg>
                         </button>
-                        <div className="w-10 h-10 rounded-full overflow-hidden relative border border-white/10">
-                            <Image src={otherUser.image || 'https://via.placeholder.com/100'} alt={otherUser.name} fill className="object-cover" />
+                        <div className="w-10 h-10 rounded-full overflow-hidden relative border border-white/10 bg-gradient-to-br from-rose-500 to-amber-500 flex items-center justify-center text-white font-bold">
+                            {otherUser.image ? (
+                                <Image src={otherUser.image} alt={otherUser.fullName || otherUser.name || 'User'} fill className="object-cover" />
+                            ) : (
+                                <span>{(otherUser.fullName || otherUser.name || 'U').slice(0, 1).toUpperCase()}</span>
+                            )}
                         </div>
-                        <h2 className="font-bold text-lg text-white">{otherUser.name}</h2>
+                        <h2 className="font-bold text-lg text-white">{otherUser.fullName || otherUser.name || 'Tether User'}</h2>
                     </div>
 
                     {/* Messages Area */}
