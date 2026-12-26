@@ -7,6 +7,7 @@ import ProfileCard from '@/components/ProfileCard';
 import ProfileModal from '@/components/ProfileModal';
 import { useSession } from 'next-auth/react';
 import { useToast } from '@/context/ToastContext';
+import { sendProfileAction, startConversation } from '@/lib/interactions';
 
 export default function UserProfilePage() {
     const params = useParams();
@@ -156,14 +157,29 @@ export default function UserProfilePage() {
 
                             {/* Action Buttons */}
                             <div className="grid grid-cols-3 gap-4 pt-6">
-                                <button className="py-5 bg-slate-900 border border-white/10 hover:bg-slate-800 rounded-2xl font-bold text-white transition-all active:scale-95 flex items-center justify-center gap-2 text-base md:text-lg">
+                                <button
+                                    onClick={() => handleProtectedAction(async () => {
+                                        const res = await sendProfileAction(profile.id, "PASS");
+                                        if (!res.ok) { showToast(res.error || "Failed", "error"); return; }
+                                        showToast(`Passed on ${profile.name}`, "info");
+                                        router.push('/discover');
+                                    })}
+                                    className="py-5 bg-slate-900 border border-white/10 hover:bg-slate-800 rounded-2xl font-bold text-white transition-all active:scale-95 flex items-center justify-center gap-2 text-base md:text-lg"
+                                >
                                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-5 h-5 md:w-6 md:h-6 text-slate-400">
                                         <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
                                     </svg>
                                     <span className="hidden sm:inline">Pass</span>
                                 </button>
                                 <button
-                                    onClick={() => handleProtectedAction(() => router.push('/messages'))}
+                                    onClick={() => handleProtectedAction(async () => {
+                                        const res = await startConversation(profile.id);
+                                        if (!res.ok || !res.conversationId) {
+                                            showToast(res.error || "Could not start chat", "warning");
+                                            return;
+                                        }
+                                        router.push(`/messages?chat=${encodeURIComponent(res.conversationId)}`);
+                                    })}
                                     className="py-5 bg-white/5 border border-white/10 hover:bg-white/10 rounded-2xl font-bold text-white transition-all active:scale-95 flex items-center justify-center gap-2 text-base md:text-lg"
                                 >
                                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 md:w-6 md:h-6 text-rose-400">
@@ -172,7 +188,11 @@ export default function UserProfilePage() {
                                     <span className="hidden sm:inline">Chat</span>
                                 </button>
                                 <button
-                                    onClick={() => handleProtectedAction(() => showToast("Liked!", "success"))}
+                                    onClick={() => handleProtectedAction(async () => {
+                                        const res = await sendProfileAction(profile.id, "LIKE");
+                                        if (!res.ok) { showToast(res.error || "Failed", "error"); return; }
+                                        showToast(res.matched ? `It's a match with ${profile.name}!` : `Liked ${profile.name}!`, "success");
+                                    })}
                                     className="py-5 btn-primary rounded-2xl font-bold text-white shadow-xl shadow-rose-500/20 active:scale-95 flex items-center justify-center gap-2 text-base md:text-lg"
                                 >
                                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-5 h-5 md:w-6 md:h-6 text-white animate-pulse">

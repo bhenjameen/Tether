@@ -84,7 +84,8 @@ export default function Home() {
                     key={profile.id}
                     profile={{
                       ...profile,
-                      onClick: () => setSelectedProfile(profile)
+                      onClick: () => setSelectedProfile(profile),
+                      onPass: (id: string) => setProfiles(prev => prev.filter(p => p.id !== id)),
                     }}
                   />
                 ))}
@@ -111,7 +112,8 @@ export default function Home() {
                     key={profile.id}
                     profile={{
                       ...profile,
-                      onClick: () => setSelectedProfile(profile)
+                      onClick: () => setSelectedProfile(profile),
+                      onPass: (id: string) => setProfiles(prev => prev.filter(p => p.id !== id)),
                     }}
                   />
                 ))}
@@ -149,6 +151,7 @@ export default function Home() {
           isOpen={!!selectedProfile}
           profile={selectedProfile}
           onClose={() => setSelectedProfile(null)}
+          onPass={(id) => setProfiles(prev => prev.filter(p => p.id !== id))}
         />
       )}
     </div>

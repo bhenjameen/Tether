@@ -239,7 +239,8 @@ function SearchPageContent() {
                                 key={profile.id}
                                 profile={{
                                     ...profile,
-                                    onClick: () => setSelectedProfile(profile)
+                                    onClick: () => setSelectedProfile(profile),
+                                    onPass: (id: string) => setProfiles(prev => prev.filter(p => p.id !== id)),
                                 }}
                             />
                         ))}
@@ -294,6 +295,7 @@ function SearchPageContent() {
                 profile={selectedProfile}
                 isOpen={!!selectedProfile}
                 onClose={() => setSelectedProfile(null)}
+                onPass={(id) => setProfiles(prev => prev.filter(p => p.id !== id))}
             />
         </main>
     );

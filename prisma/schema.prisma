@@ -28,6 +28,10 @@ model User {
   messagesSent     Message[]      @relation("SentMessages")
   messagesReceived  Message[]      @relation("ReceivedMessages")
   conversations    Conversation[] @relation("UserConversations")
+  likesSent        Like[]         @relation("LikesSent")
+  likesReceived    Like[]         @relation("LikesReceived")
+  matchesAsUser1   Match[]        @relation("MatchesAsUser1")
+  matchesAsUser2   Match[]        @relation("MatchesAsUser2")
 }
 
 model Profile {
@@ -77,6 +81,31 @@ model Message {
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   sender         User         @relation("SentMessages", fields: [senderId], references: [id])
   receiver       User         @relation("ReceivedMessages", fields: [receiverId], references: [id])
+}
+
+model Like {
+  id         String   @id @default(cuid())
+  fromUserId String
+  toUserId   String
+  type       String   @default("LIKE") // "LIKE" | "PASS"
+  createdAt  DateTime @default(now())
+
+  fromUser   User     @relation("LikesSent", fields: [fromUserId], references: [id], onDelete: Cascade)
+  toUser     User     @relation("LikesReceived", fields: [toUserId], references: [id], onDelete: Cascade)
+
+  @@unique([fromUserId, toUserId])
+}
+
+model Match {
+  id        String   @id @default(cuid())
+  user1Id   String
+  user2Id   String
+  createdAt DateTime @default(now())
+
+  user1     User     @relation("MatchesAsUser1", fields: [user1Id], references: [id], onDelete: Cascade)
+  user2     User     @relation("MatchesAsUser2", fields: [user2Id], references: [id], onDelete: Cascade)
+
+  @@unique([user1Id, user2Id])
 }
 
 // NextAuth models

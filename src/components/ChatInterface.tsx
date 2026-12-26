@@ -22,16 +22,22 @@ interface Conversation {
     updatedAt: string;
 }
 
-export default function ChatInterface() {
+export default function ChatInterface({ initialChatId }: { initialChatId?: string | null }) {
     const { data: session } = useSession();
     const { refreshUnread } = useMessages();
     const [conversations, setConversations] = useState<Conversation[]>([]);
     const [messages, setMessages] = useState<Message[]>([]);
-    const [selectedChatId, setSelectedChatId] = useState<string | null>(null);
+    const [selectedChatId, setSelectedChatId] = useState<string | null>(initialChatId || null);
     const [input, setInput] = useState('');
     const [activeGame, setActiveGame] = useState<null | 'trivia' | 'tictactoe'>(null);
     const [showGameMenu, setShowGameMenu] = useState(false);
     const messagesEndRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        if (initialChatId) {
+            setSelectedChatId(initialChatId);
+        }
+    }, [initialChatId]);
 
     // Initial Fetch: Conversations
     useEffect(() => {

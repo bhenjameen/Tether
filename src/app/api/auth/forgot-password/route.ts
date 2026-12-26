@@ -54,8 +54,14 @@ export async function POST(request: Request) {
       const resetUrl = `${baseUrl}/reset-password?token=${encodeURIComponent(
         rawToken
       )}&email=${encodeURIComponent(normalizedEmail)}`;
+      const logoUrl = `${baseUrl}/logo.png`;
+      const safeName = String(user.fullName || "there")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
 
-      await fetch("https://api.resend.com/emails", {
+      const emailRes = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: {
           Authorization: `Bearer ${resendKey}`,
@@ -65,9 +71,36 @@ export async function POST(request: Request) {
           from: fromEmail,
           to: normalizedEmail,
           subject: "Reset your Tether password",
-          html: `<p>Hi ${user.fullName || "there"},</p><p>Click the link below to reset your Tether password (valid for 1 hour):</p><p><a href="${resetUrl}">${resetUrl}</a></p><p>If you didn't request this, you can safely ignore this email.</p>`,
+          html: `
+            <div style="background-color:#020617;padding:40px 16px;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#f8fafc;">
+              <div style="max-width:480px;margin:0 auto;background-color:#0f172a;border:1px solid rgba(255,255,255,0.1);border-radius:16px;padding:32px;text-align:center;">
+                <img src="${logoUrl}" alt="Tether" width="56" height="56" style="display:block;margin:0 auto 12px;border-radius:12px;" />
+                <h1 style="margin:0 0 8px;font-size:24px;font-weight:700;color:#fb7185;">Tether</h1>
+                <p style="margin:0 0 24px;font-size:14px;color:#94a3b8;">Password Reset Request</p>
+                <p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#e2e8f0;text-align:left;">
+                  Hi ${safeName},<br /><br />
+                  We received a request to reset the password for your Tether account. Click the button below to choose a new password (this link expires in 1 hour):
+                </p>
+                <a href="${resetUrl}" style="display:inline-block;padding:12px 28px;border-radius:9999px;background:linear-gradient(135deg,#e11d48,#f59e0b);color:#ffffff;font-weight:700;font-size:14px;text-decoration:none;">
+                  Reset Password
+                </a>
+                <p style="margin:24px 0 0;font-size:12px;line-height:1.5;color:#64748b;text-align:left;word-break:break-all;">
+                  If the button doesn't work, copy and paste this link:<br />
+                  <a href="${resetUrl}" style="color:#fb7185;">${resetUrl}</a>
+                </p>
+                <p style="margin:20px 0 0;font-size:12px;color:#64748b;">
+                  If you didn't request this, you can safely ignore this email.
+                </p>
+              </div>
+            </div>
+          `,
         }),
       });
+
+      if (!emailRes.ok) {
+        const errText = await emailRes.text().catch(() => "");
+        console.error("Resend email error:", emailRes.status, errText);
+      }
     }
 
     return NextResponse.json({

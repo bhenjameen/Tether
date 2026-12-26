@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { useSession } from 'next-auth/react';
 import { useToast } from '@/context/ToastContext';
 import { useRouter } from 'next/navigation';
+import { sendProfileAction, startConversation } from '@/lib/interactions';
 
 interface Profile {
     id: string;
@@ -13,15 +14,18 @@ interface Profile {
     image: string;
     bio: string;
     isVerified?: boolean;
+    isLikedByMe?: boolean;
 }
 
 interface ProfileModalProps {
     profile: Profile | null;
     isOpen: boolean;
     onClose: () => void;
+    onPass?: (id: string) => void;
+    onLike?: (id: string, matched: boolean) => void;
 }
 
-export default function ProfileModal({ profile, isOpen, onClose }: ProfileModalProps) {
+export default function ProfileModal({ profile, isOpen, onClose, onPass, onLike }: ProfileModalProps) {
     const { status } = useSession();
     const isLoggedIn = status === 'authenticated';
     const { showToast } = useToast();
@@ -38,6 +42,37 @@ export default function ProfileModal({ profile, isOpen, onClose }: ProfileModalP
     };
 
     if (!isOpen || !profile) return null;
+
+    const handlePass = async () => {
+        const res = await sendProfileAction(profile.id, "PASS");
+        if (!res.ok) {
+            showToast(res.error || "Could not pass profile", "error");
+            return;
+        }
+        showToast(`Passed on ${profile.name}`, "info");
+        onPass?.(profile.id);
+        onClose();
+    };
+
+    const handleLike = async () => {
+        const res = await sendProfileAction(profile.id, "LIKE");
+        if (!res.ok) {
+            showToast(res.error || "Could not like profile", "error");
+            return;
+        }
+        showToast(res.matched ? `It's a match with ${profile.name}!` : `Liked ${profile.name}!`, "success");
+        onLike?.(profile.id, !!res.matched);
+    };
+
+    const handleChat = async () => {
+        const res = await startConversation(profile.id);
+        if (!res.ok || !res.conversationId) {
+            showToast(res.error || "Could not start chat", "warning");
+            return;
+        }
+        onClose();
+        router.push(`/messages?chat=${encodeURIComponent(res.conversationId)}`);
+    };
 
     return (
         <div className="fixed inset-0 z-[110] flex items-center justify-center px-4 py-6">
@@ -123,14 +158,17 @@ export default function ProfileModal({ profile, isOpen, onClose }: ProfileModalP
 
                         {/* Action Buttons */}
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-4">
-                            <button className="py-3 bg-slate-900 border border-white/10 hover:bg-slate-800 rounded-xl font-bold text-white transition-all active:scale-95 flex items-center justify-center gap-2 text-sm">
+                            <button
+                                onClick={() => handleProtectedAction(handlePass)}
+                                className="py-3 bg-slate-900 border border-white/10 hover:bg-slate-800 rounded-xl font-bold text-white transition-all active:scale-95 flex items-center justify-center gap-2 text-sm"
+                            >
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4 text-slate-400">
                                     <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
                                 </svg>
                                 Pass
                             </button>
                             <button
-                                onClick={() => handleProtectedAction(() => router.push('/messages'))}
+                                onClick={() => handleProtectedAction(handleChat)}
                                 className="py-3 bg-white/5 border border-white/10 hover:bg-white/10 rounded-xl font-bold text-white transition-all active:scale-95 flex items-center justify-center gap-2 text-sm"
                             >
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 text-rose-400">
@@ -139,7 +177,7 @@ export default function ProfileModal({ profile, isOpen, onClose }: ProfileModalP
                                 Chat
                             </button>
                             <button
-                                onClick={() => handleProtectedAction(() => router.push(`/profile/${profile.id}`))}
+                                onClick={() => handleProtectedAction(() => { onClose(); router.push(`/profile/${profile.id}`); })}
                                 className="py-3 bg-white/5 border border-white/10 hover:bg-white/10 rounded-xl font-bold text-white transition-all active:scale-95 flex items-center justify-center gap-2 text-sm"
                             >
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 text-amber-500">
@@ -148,7 +186,7 @@ export default function ProfileModal({ profile, isOpen, onClose }: ProfileModalP
                                 Profile
                             </button>
                             <button
-                                onClick={() => handleProtectedAction(() => showToast("Liked!", "success"))}
+                                onClick={() => handleProtectedAction(handleLike)}
                                 className="py-3 btn-primary rounded-xl font-bold text-white shadow-lg shadow-rose-500/20 active:scale-95 flex items-center justify-center gap-2 text-sm"
                             >
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4 text-white">
