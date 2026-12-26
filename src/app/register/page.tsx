@@ -202,7 +202,7 @@ export default function RegisterPage() {
                                         <div className="flex items-center gap-3 py-1">
                                             <input type="checkbox" id="terms" className="w-5 h-5 lg:w-4 lg:h-4 rounded border-slate-700 bg-slate-900 text-rose-600 focus:ring-rose-500" required />
                                             <label htmlFor="terms" className="text-sm lg:text-xs text-slate-400">
-                                                I agree to the <Link href="#" className="underline">Terms & Conditions</Link>
+                                                I agree to the <Link href="/terms" className="underline hover:text-rose-300">Terms & Conditions</Link>
                                             </label>
                                         </div>
 

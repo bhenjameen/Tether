@@ -23,6 +23,8 @@ export async function GET() {
           select: {
             bio: true,
             gender: true,
+            lookingFor: true,
+            interests: true,
             location: true,
             birthday: true,
             images: true,
@@ -49,6 +51,8 @@ export async function GET() {
         age: calculateAge(user.profile?.birthday || null),
         location: user.profile?.location || "Nigeria",
         gender: user.profile?.gender || "not specified",
+        lookingFor: user.profile?.lookingFor || "Meaningful Connection",
+        interests: user.profile?.interests || [],
         image: primaryImage || FALLBACK_AVATAR,
         bio: user.profile?.bio || "No bio yet.",
         isVerified: false,

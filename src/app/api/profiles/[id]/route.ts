@@ -25,6 +25,8 @@ export async function GET(
           select: {
             bio: true,
             gender: true,
+            lookingFor: true,
+            interests: true,
             location: true,
             birthday: true,
             images: true,
@@ -55,6 +57,9 @@ export async function GET(
       age: calculateAge(user.profile?.birthday || null),
       location: user.profile?.location || "Nigeria",
       gender: user.profile?.gender || "not specified",
+      lookingFor: user.profile?.lookingFor || "Meaningful Connection",
+      interests: user.profile?.interests || [],
+      images: user.profile?.images || [],
       image: user.profile?.images?.[0] || user.image || "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=500",
       bio: user.profile?.bio || "No bio yet.",
       isVerified: false

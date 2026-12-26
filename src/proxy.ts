@@ -12,7 +12,20 @@ export const proxy = auth((req) => {
   console.log(`[Proxy] Path: ${nextUrl.pathname}, LoggedIn: ${isLoggedIn}, CookiePresent: ${!!sessionToken}`);
 
   const isApiAuthRoute = nextUrl.pathname.startsWith("/api/auth");
-  const isPublicRoute = ["/", "/discover", "/search", "/login", "/register", "/reset-password", "/forgot-password"].includes(nextUrl.pathname);
+  const isPublicRoute = [
+    "/",
+    "/discover",
+    "/search",
+    "/login",
+    "/register",
+    "/reset-password",
+    "/forgot-password",
+    "/about",
+    "/privacy",
+    "/terms",
+    "/contact",
+    "/support",
+  ].includes(nextUrl.pathname);
   const isAuthRoute = ["/login", "/register"].includes(nextUrl.pathname);
 
   if (isApiAuthRoute) {

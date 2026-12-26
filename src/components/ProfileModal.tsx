@@ -66,6 +66,7 @@ export default function ProfileModal({ profile, isOpen, onClose }: ProfileModalP
                             src={profile.image}
                             alt={profile.name}
                             fill
+                            unoptimized
                             className="object-cover"
                             priority
                         />
@@ -101,19 +102,22 @@ export default function ProfileModal({ profile, isOpen, onClose }: ProfileModalP
                             <p className="text-slate-300 leading-relaxed text-lg">
                                 {profile.bio}
                             </p>
-                            <p className="text-slate-400 mt-4 leading-relaxed">
-                                Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.
-                            </p>
                         </div>
 
                         <div className="grid grid-cols-2 gap-4">
                             <div className="p-4 rounded-2xl bg-white/5 border border-white/5">
                                 <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Interests</span>
-                                <p className="text-white text-sm font-medium">Art, Coffee, Travel</p>
+                                <p className="text-white text-sm font-medium">
+                                    {(profile as any).interests?.length > 0
+                                        ? (profile as any).interests.join(', ')
+                                        : 'Music, Travel, Meaningful Chats'}
+                                </p>
                             </div>
                             <div className="p-4 rounded-2xl bg-white/5 border border-white/5">
-                                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Education</span>
-                                <p className="text-white text-sm font-medium">University Graduate</p>
+                                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Looking For</span>
+                                <p className="text-white text-sm font-medium">
+                                    {(profile as any).lookingFor || 'Meaningful Connection'}
+                                </p>
                             </div>
                         </div>
 

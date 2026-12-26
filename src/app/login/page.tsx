@@ -175,7 +175,7 @@ function LoginContent() {
                                         <div>
                                             <div className="flex justify-between mb-2.5">
                                                 <label className="block text-sm lg:text-xs font-medium text-slate-300">Password</label>
-                                                <Link href="#" className="text-xs lg:text-[11px] text-rose-400 hover:text-rose-300">
+                                                <Link href="/forgot-password" className="text-xs lg:text-[11px] text-rose-400 hover:text-rose-300">
                                                     Forgot?
                                                 </Link>
                                             </div>

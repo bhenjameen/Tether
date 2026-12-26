@@ -38,21 +38,21 @@ export default function Footer() {
                 <div className="md:col-span-2 flex flex-col gap-8 md:gap-6 md:justify-start items-start md:items-end">
                     <ul className="flex flex-col md:flex-row gap-x-8 gap-y-4 md:gap-y-3">
                         <li>
-                            <Link href="#" className="text-slate-400 hover:text-rose-400 text-sm transition-colors font-medium">About Us</Link>
+                            <Link href="/about" className="text-slate-400 hover:text-rose-400 text-sm transition-colors font-medium">About Us</Link>
                         </li>
                         <li>
-                            <Link href="#" className="text-slate-400 hover:text-rose-400 text-sm transition-colors font-medium">Privacy Policy</Link>
+                            <Link href="/privacy" className="text-slate-400 hover:text-rose-400 text-sm transition-colors font-medium">Privacy Policy</Link>
                         </li>
                         <li>
-                            <Link href="#" className="text-slate-400 hover:text-rose-400 text-sm transition-colors font-medium">Terms of Service</Link>
+                            <Link href="/terms" className="text-slate-400 hover:text-rose-400 text-sm transition-colors font-medium">Terms of Service</Link>
                         </li>
                     </ul>
                     <ul className="flex flex-col md:flex-row gap-x-8 gap-y-4 md:gap-y-3">
                         <li>
-                            <Link href="#" className="text-slate-400 hover:text-rose-400 text-sm transition-colors font-bold text-rose-400/90 tracking-wide uppercase text-[11px]">Contact</Link>
+                            <Link href="/contact" className="text-slate-400 hover:text-rose-400 text-sm transition-colors font-bold text-rose-400/90 tracking-wide uppercase text-[11px]">Contact</Link>
                         </li>
                         <li>
-                            <Link href="#" className="text-slate-400 hover:text-rose-400 text-sm transition-colors font-bold text-rose-400/90 tracking-wide uppercase text-[11px]">Support</Link>
+                            <Link href="/support" className="text-slate-400 hover:text-rose-400 text-sm transition-colors font-bold text-rose-400/90 tracking-wide uppercase text-[11px]">Support</Link>
                         </li>
                     </ul>
                 </div>

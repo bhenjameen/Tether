@@ -62,6 +62,7 @@ export default function Stories({ center = false }: { center?: boolean }) {
                                     src={story.image}
                                     alt={story.name}
                                     fill
+                                    unoptimized
                                     className="object-cover group-hover:scale-110 transition-transform duration-300"
                                 />
                             </div>

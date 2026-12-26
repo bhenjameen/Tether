@@ -99,6 +99,7 @@ export default function UserProfilePage() {
                                 src={profile.image}
                                 alt={profile.name}
                                 fill
+                                unoptimized
                                 className="object-cover"
                                 priority
                             />
@@ -136,22 +137,20 @@ export default function UserProfilePage() {
                                 </p>
                             </div>
 
-                            <div className="grid grid-cols-2 gap-6">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                                 <div className="p-6 rounded-3xl bg-white/5 border border-white/5 space-y-1">
                                     <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Looking for</span>
-                                    <p className="text-white text-lg font-semibold">Serious Relationship</p>
+                                    <p className="text-white text-lg font-semibold">{profile.lookingFor || 'Meaningful Connection'}</p>
                                 </div>
                                 <div className="p-6 rounded-3xl bg-white/5 border border-white/5 space-y-1">
-                                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Education</span>
-                                    <p className="text-white text-lg font-semibold">Post Graduate</p>
+                                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Gender</span>
+                                    <p className="text-white text-lg font-semibold capitalize">{profile.gender || 'Not specified'}</p>
                                 </div>
-                                <div className="p-6 rounded-3xl bg-white/5 border border-white/5 space-y-1">
-                                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Language</span>
-                                    <p className="text-white text-lg font-semibold">English, Yoruba</p>
-                                </div>
-                                <div className="p-6 rounded-3xl bg-white/5 border border-white/5 space-y-1">
-                                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Zodiac</span>
-                                    <p className="text-white text-lg font-semibold">Scorpio</p>
+                                <div className="p-6 rounded-3xl bg-white/5 border border-white/5 space-y-1 sm:col-span-2">
+                                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Interests</span>
+                                    <p className="text-white text-lg font-semibold">
+                                        {profile.interests?.length > 0 ? profile.interests.join(', ') : 'Still adding interests'}
+                                    </p>
                                 </div>
                             </div>
 
