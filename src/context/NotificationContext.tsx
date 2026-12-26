@@ -1,5 +1,5 @@
 "use client";
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { useSession } from 'next-auth/react';
 import Pusher from 'pusher-js';
 
@@ -17,15 +17,18 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     const [unreadCount, setUnreadCount] = useState(0);
 
     useEffect(() => {
-        if (!session?.user?.email) return;
+        const userId = session?.user?.id;
+        if (!userId) {
+            setUnreadCount(0);
+            return;
+        }
 
-        // Fetch initial unread count
         const fetchUnread = async () => {
             try {
                 const response = await fetch('/api/notifications');
                 const data = await response.json();
-                if (data.notifications) {
-                    const count = data.notifications.filter((n: any) => !n.read).length;
+                if (Array.isArray(data)) {
+                    const count = data.filter((n: any) => !n.isRead).length;
                     setUnreadCount(count);
                 }
             } catch (error) {
@@ -35,28 +38,35 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 
         fetchUnread();
 
-        // Initialize Pusher for real-time updates
-        const pusher = new Pusher(process.env.NEXT_PUBLIC_PUSHER_KEY!, {
-            cluster: process.env.NEXT_PUBLIC_PUSHER_CLUSTER!,
-        });
+        const pusherKey = process.env.NEXT_PUBLIC_PUSHER_KEY;
+        const pusherCluster = process.env.NEXT_PUBLIC_PUSHER_CLUSTER;
+        if (!pusherKey || !pusherCluster) {
+            return;
+        }
 
-        // Use email as channel name like in notifications page
-        const channelName = `user-${session.user.email.replace(/[^a-zA-Z0-9]/g, '_')}`;
-        const channel = pusher.subscribe(channelName);
-        
-        channel.bind('new-notification', () => {
-            setUnreadCount(prev => prev + 1);
-        });
+        let pusher: Pusher | null = null;
+        try {
+            pusher = new Pusher(pusherKey, { cluster: pusherCluster });
+            const channel = pusher.subscribe(`user-${userId}`);
+            channel.bind('notification', (payload: { type?: string }) => {
+                if (payload?.type !== 'message') {
+                    setUnreadCount(prev => prev + 1);
+                }
+            });
 
-        return () => {
-            channel.unbind_all();
-            channel.unsubscribe();
-            pusher.disconnect();
-        };
-    }, [session?.user?.email]);
+            return () => {
+                channel.unbind_all();
+                channel.unsubscribe();
+                pusher?.disconnect();
+            };
+        } catch (error) {
+            console.warn('Pusher notification subscription skipped:', error);
+            pusher?.disconnect();
+        }
+    }, [session?.user?.id]);
 
-    const decrementUnread = () => setUnreadCount(prev => Math.max(0, prev - 1));
-    const markAllAsRead = () => setUnreadCount(0);
+    const decrementUnread = useCallback(() => setUnreadCount(prev => Math.max(0, prev - 1)), []);
+    const markAllAsRead = useCallback(() => setUnreadCount(0), []);
 
     return (
         <NotificationContext.Provider value={{

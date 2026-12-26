@@ -4,6 +4,7 @@ import Navbar from '@/components/Navbar';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { pusherClient } from '@/lib/pusher-client';
+import { useNotifications } from '@/context/NotificationContext';
 
 interface Notification {
     id: string;
@@ -16,6 +17,7 @@ interface Notification {
 export default function NotificationsPage() {
     const { data: session, status } = useSession();
     const router = useRouter();
+    const { markAllAsRead: clearNotificationBadge } = useNotifications();
     const [notifications, setNotifications] = useState<Notification[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
@@ -30,17 +32,18 @@ export default function NotificationsPage() {
             fetchNotifications();
             
             // Pusher Realtime Listener
-            if (pusherClient) {
-                const channel = pusherClient.subscribe(`user-${session?.user?.id}`);
+            if (pusherClient && session?.user?.id) {
+                const channel = pusherClient.subscribe(`user-${session.user.id}`);
                 channel.bind('notification', (newNotification: Notification) => {
-                    setNotifications(prev => [newNotification, ...prev]);
-                    // Optional: add a sound effect or toast here
+                    if (newNotification?.type !== 'message') {
+                        setNotifications(prev => [newNotification, ...prev]);
+                    }
                 });
             }
 
             return () => {
-                if (pusherClient) {
-                    pusherClient.unsubscribe(`user-${session?.user?.id}`);
+                if (pusherClient && session?.user?.id) {
+                    pusherClient.unsubscribe(`user-${session.user.id}`);
                 }
             };
         }
@@ -68,6 +71,7 @@ export default function NotificationsPage() {
                 body: JSON.stringify({ id: 'all' }),
             });
             setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
+            clearNotificationBadge();
         } catch (error) {
             console.error('Failed to mark as read');
         }

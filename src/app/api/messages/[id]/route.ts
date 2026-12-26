@@ -28,6 +28,17 @@ export async function GET(
       return NextResponse.json({ error: "Conversation not found or access denied" }, { status: 403 });
     }
 
+    await prisma.message.updateMany({
+      where: {
+        conversationId: id,
+        receiverId: session.user.id,
+        isRead: false,
+      },
+      data: {
+        isRead: true,
+      },
+    });
+
     const messages = await prisma.message.findMany({
       where: {
         conversationId: id

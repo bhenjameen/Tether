@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import prisma from "@/lib/prisma";
-import { pusherServer } from "@/lib/pusher-server";
+import { triggerPusherEvent } from "@/lib/pusher-server";
 
 export async function GET() {
   const session = await auth();
@@ -10,11 +10,13 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const currentUserId = session.user.id;
+
   try {
     const conversations = await prisma.conversation.findMany({
       where: {
         participants: {
-          some: { id: session.user.id }
+          some: { id: currentUserId }
         }
       },
       include: {
@@ -28,12 +30,27 @@ export async function GET() {
         messages: {
           orderBy: { createdAt: "desc" },
           take: 1
+        },
+        _count: {
+          select: {
+            messages: {
+              where: {
+                receiverId: currentUserId,
+                isRead: false,
+              }
+            }
+          }
         }
       },
       orderBy: { updatedAt: "desc" }
     });
 
-    return NextResponse.json(conversations);
+    const formatted = conversations.map(({ _count, ...conv }) => ({
+      ...conv,
+      unreadCount: _count.messages,
+    }));
+
+    return NextResponse.json(formatted);
   } catch (error) {
     console.error("Fetch conversations error:", error);
     return NextResponse.json({ error: "Database error" }, { status: 500 });
@@ -98,15 +115,15 @@ export async function POST(request: Request) {
       data: { updatedAt: new Date() }
     });
 
-    // Trigger Realtime update via Pusher
-    await pusherServer.trigger(
+    // Trigger Realtime update via Pusher (safe no-op if unconfigured)
+    await triggerPusherEvent(
       `conversation-${conversationId}`,
       "new-message",
       message
     );
 
     // Trigger Realtime notification for recipient
-    await pusherServer.trigger(
+    await triggerPusherEvent(
       `user-${recipient.id}`,
       "notification",
       {

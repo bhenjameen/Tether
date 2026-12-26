@@ -1,5 +1,5 @@
 "use client";
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { useSession } from 'next-auth/react';
 import Pusher from 'pusher-js';
 
@@ -9,6 +9,7 @@ interface MessageContextType {
     incrementUnread: () => void;
     decrementUnread: () => void;
     markAllAsRead: () => void;
+    refreshUnread: () => Promise<void>;
 }
 
 const MessageContext = createContext<MessageContextType | undefined>(undefined);
@@ -17,45 +18,62 @@ export function MessageProvider({ children }: { children: ReactNode }) {
     const { data: session } = useSession();
     const [unreadCount, setUnreadCount] = useState(0);
 
-    useEffect(() => {
+    const refreshUnread = useCallback(async () => {
         if (!session?.user?.id) return;
-
-        // Fetch initial unread count
-        const fetchUnread = async () => {
-            try {
-                const response = await fetch('/api/messages');
-                const conversations = await response.json();
-                if (Array.isArray(conversations)) {
-                    const count = conversations.filter((c: any) => c.unread).length;
-                    setUnreadCount(count);
-                }
-            } catch (error) {
-                console.error('Failed to fetch initial message count');
+        try {
+            const response = await fetch('/api/messages');
+            const conversations = await response.json();
+            if (Array.isArray(conversations)) {
+                const count = conversations.reduce(
+                    (sum: number, c: any) => sum + (typeof c.unreadCount === 'number' ? c.unreadCount : 0),
+                    0
+                );
+                setUnreadCount(count);
             }
-        };
-
-        fetchUnread();
-
-        // Initialize Pusher for real-time updates
-        const pusher = new Pusher(process.env.NEXT_PUBLIC_PUSHER_KEY!, {
-            cluster: process.env.NEXT_PUBLIC_PUSHER_CLUSTER!,
-        });
-
-        const channel = pusher.subscribe(`user-${session.user.id}`);
-        channel.bind('new-message', () => {
-            setUnreadCount(prev => prev + 1);
-        });
-
-        return () => {
-            channel.unbind_all();
-            channel.unsubscribe();
-            pusher.disconnect();
-        };
+        } catch (error) {
+            console.error('Failed to fetch initial message count');
+        }
     }, [session?.user?.id]);
 
-    const incrementUnread = () => setUnreadCount(prev => prev + 1);
-    const decrementUnread = () => setUnreadCount(prev => Math.max(0, prev - 1));
-    const markAllAsRead = () => setUnreadCount(0);
+    useEffect(() => {
+        const userId = session?.user?.id;
+        if (!userId) {
+            setUnreadCount(0);
+            return;
+        }
+
+        refreshUnread();
+
+        const pusherKey = process.env.NEXT_PUBLIC_PUSHER_KEY;
+        const pusherCluster = process.env.NEXT_PUBLIC_PUSHER_CLUSTER;
+        if (!pusherKey || !pusherCluster) {
+            return;
+        }
+
+        let pusher: Pusher | null = null;
+        try {
+            pusher = new Pusher(pusherKey, { cluster: pusherCluster });
+            const channel = pusher.subscribe(`user-${userId}`);
+            channel.bind('notification', (payload: { type?: string }) => {
+                if (payload?.type === 'message') {
+                    setUnreadCount(prev => prev + 1);
+                }
+            });
+
+            return () => {
+                channel.unbind_all();
+                channel.unsubscribe();
+                pusher?.disconnect();
+            };
+        } catch (error) {
+            console.warn('Pusher message subscription skipped:', error);
+            pusher?.disconnect();
+        }
+    }, [session?.user?.id, refreshUnread]);
+
+    const incrementUnread = useCallback(() => setUnreadCount(prev => prev + 1), []);
+    const decrementUnread = useCallback(() => setUnreadCount(prev => Math.max(0, prev - 1)), []);
+    const markAllAsRead = useCallback(() => setUnreadCount(0), []);
 
     return (
         <MessageContext.Provider value={{
@@ -63,7 +81,8 @@ export function MessageProvider({ children }: { children: ReactNode }) {
             setUnreadCount,
             incrementUnread,
             decrementUnread,
-            markAllAsRead
+            markAllAsRead,
+            refreshUnread
         }}>
             {children}
         </MessageContext.Provider>

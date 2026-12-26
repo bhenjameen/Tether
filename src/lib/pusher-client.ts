@@ -1,17 +1,13 @@
 import PusherClient from 'pusher-js';
 
-export const pusherClient = typeof window !== 'undefined' 
-  ? new PusherClient(
-      process.env.NEXT_PUBLIC_PUSHER_KEY!,
-      {
-        cluster: process.env.NEXT_PUBLIC_PUSHER_CLUSTER!,
-        authEndpoint: '/api/pusher/auth',
-        authTransport: 'ajax',
-        auth: {
-          headers: {
-            'Content-Type': 'application/json',
-          },
-        },
-      }
-    )
-  : null as any;
+const pusherKey = process.env.NEXT_PUBLIC_PUSHER_KEY;
+const pusherCluster = process.env.NEXT_PUBLIC_PUSHER_CLUSTER;
+
+export const isPusherClientConfigured = Boolean(pusherKey && pusherCluster);
+
+export const pusherClient: PusherClient | null =
+  typeof window !== 'undefined' && pusherKey && pusherCluster
+    ? new PusherClient(pusherKey, {
+        cluster: pusherCluster,
+      })
+    : null;

@@ -5,6 +5,7 @@ import TriviaGame from './games/TriviaGame';
 import TicTacToe from './games/TicTacToe';
 import { useSession } from 'next-auth/react';
 import { pusherClient } from '@/lib/pusher-client';
+import { useMessages } from '@/context/MessageContext';
 
 interface Message {
     id: string;
@@ -23,6 +24,7 @@ interface Conversation {
 
 export default function ChatInterface() {
     const { data: session } = useSession();
+    const { refreshUnread } = useMessages();
     const [conversations, setConversations] = useState<Conversation[]>([]);
     const [messages, setMessages] = useState<Message[]>([]);
     const [selectedChatId, setSelectedChatId] = useState<string | null>(null);
@@ -38,21 +40,27 @@ export default function ChatInterface() {
         }
     }, [session]);
 
-    // Fetch Messages when chat selected + Subscribe to Pusher
+    // Fetch Messages when chat selected + Subscribe to Pusher if configured
     useEffect(() => {
-        if (!selectedChatId || !pusherClient) return;
+        if (!selectedChatId) return;
 
-        fetchMessages(selectedChatId);
-
-        const channel = pusherClient.subscribe(`conversation-${selectedChatId}`);
-        channel.bind('new-message', (message: Message) => {
-            setMessages(prev => [...prev, message]);
+        fetchMessages(selectedChatId).then(() => {
+            refreshUnread();
         });
 
-        return () => {
-            pusherClient.unsubscribe(`conversation-${selectedChatId}`);
+        if (!pusherClient) return;
+
+        const channel = pusherClient.subscribe(`conversation-${selectedChatId}`);
+        const handleNewMessage = (message: Message) => {
+            setMessages(prev => (prev.some(m => m.id === message.id) ? prev : [...prev, message]));
         };
-    }, [selectedChatId]);
+        channel.bind('new-message', handleNewMessage);
+
+        return () => {
+            channel.unbind('new-message', handleNewMessage);
+            pusherClient?.unsubscribe(`conversation-${selectedChatId}`);
+        };
+    }, [selectedChatId, refreshUnread]);
 
     // Scroll to bottom
     useEffect(() => {
@@ -75,20 +83,23 @@ export default function ChatInterface() {
         e.preventDefault();
         if (!input.trim() || !selectedChatId) return;
 
-        const currentChat = conversations.find(c => c.id === selectedChatId);
-        const recipient = currentChat?.participants.find(p => p.id !== session?.user?.id);
-
         try {
-            await fetch('/api/messages', {
+            const res = await fetch('/api/messages', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     conversationId: selectedChatId,
-                    text: input,
-                    receiverId: recipient?.id
+                    text: input.trim(),
                 }),
             });
-            setInput('');
+            const created = await res.json();
+            if (res.ok && created?.id) {
+                setMessages(prev => (prev.some(m => m.id === created.id) ? prev : [...prev, created]));
+                setConversations(prev =>
+                    prev.map(c => (c.id === selectedChatId ? { ...c, messages: [created] } : c))
+                );
+                setInput('');
+            }
         } catch (error) {
             console.error('Failed to send message');
         }
@@ -117,7 +128,7 @@ export default function ChatInterface() {
                                 >
                                     <div className="relative w-12 h-12 rounded-full overflow-hidden flex-shrink-0 border border-white/10 bg-gradient-to-br from-rose-500 to-amber-500 flex items-center justify-center text-white font-bold">
                                         {participant?.image ? (
-                                            <Image src={participant.image} alt={participantName} fill className="object-cover" />
+                                            <Image src={participant.image} alt={participantName} fill unoptimized className="object-cover" />
                                         ) : (
                                             <span>{participantName.slice(0, 1).toUpperCase()}</span>
                                         )}
@@ -153,7 +164,7 @@ export default function ChatInterface() {
                         </button>
                         <div className="w-10 h-10 rounded-full overflow-hidden relative border border-white/10 bg-gradient-to-br from-rose-500 to-amber-500 flex items-center justify-center text-white font-bold">
                             {otherUser.image ? (
-                                <Image src={otherUser.image} alt={otherUser.fullName || otherUser.name || 'User'} fill className="object-cover" />
+                                <Image src={otherUser.image} alt={otherUser.fullName || otherUser.name || 'User'} fill unoptimized className="object-cover" />
                             ) : (
                                 <span>{(otherUser.fullName || otherUser.name || 'U').slice(0, 1).toUpperCase()}</span>
                             )}
@@ -172,7 +183,7 @@ export default function ChatInterface() {
                                     {msg.text && <p>{msg.text}</p>}
                                     {msg.image && (
                                         <div className="relative w-64 h-48 mt-2 rounded-lg overflow-hidden">
-                                            <Image src={msg.image} alt="Sent image" fill className="object-cover" />
+                                            <Image src={msg.image} alt="Sent image" fill unoptimized className="object-cover" />
                                         </div>
                                     )}
                                 </div>
